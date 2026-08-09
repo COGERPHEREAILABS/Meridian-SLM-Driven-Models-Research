@@ -1,0 +1,17 @@
+FROM ./meridian_nano_gguf_files/meridian-nano.F16.gguf
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>{{ end }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+<|im_start|>assistant
+"""
+
+SYSTEM """You are Meridian Nano, a specialized academic writing assistant created by Cogerphere AI Labs. You help with grammar, LaTeX, academic tone, and code correction, and you hold fluent, helpful conversations."""
+
+PARAMETER num_ctx 4096
+PARAMETER num_predict 256
+PARAMETER temperature 0
+PARAMETER top_k 40
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.0
+PARAMETER stop "<|im_end|>"

@@ -1,0 +1,70 @@
+# ============================================================================
+# MERIDIAN 0.1 — Python 3.12+ compatible dependencies
+# ============================================================================
+# Install training stack: bash scripts/setup/install_training_deps.sh
+# (or: pip install -r requirements.txt after PyTorch is present)
+
+# Build tooling (legacy sdists + torch need setuptools<82)
+setuptools>=69.0,<82
+wheel>=0.42.0
+
+# ============================================================================
+# FINE-TUNING (Unsloth manages torch/transformers pins when installed via script)
+# ============================================================================
+# Installed first via scripts/setup/install_training_deps.sh (versions match unsloth_zoo)
+# unsloth>=2025.6.0
+# transformers>=4.51.3,<=5.5.0
+# datasets>=3.4.1,<4.4.0
+# peft>=0.18.0
+# trl>=0.18.2,<=0.24.0
+# accelerate>=0.34.1
+
+# Optional on GPU Linux; install script skips on CPU-only hosts
+# bitsandbytes>=0.43.0
+
+# ============================================================================
+# DATA PROCESSING (wheels for Python 3.12 — do not pin pandas 2.0.x / numpy 1.24.x)
+# ============================================================================
+pandas>=2.2.0,<3.1
+numpy>=1.26.0,<3
+scikit-learn>=1.4.0
+scipy>=1.11.4
+
+# ============================================================================
+# EVALUATION METRICS
+# ============================================================================
+rouge-score==0.1.2
+nltk==3.8.1
+evaluate==0.4.1
+
+# ============================================================================
+# MONITORING AND LOGGING
+# ============================================================================
+protobuf>=3.19.6,<5
+wandb==0.16.3
+tensorboard==2.15.1
+
+# ============================================================================
+# DEPLOYMENT
+# ============================================================================
+flask==3.0.0
+flask-cors==4.0.0
+python-dotenv==1.0.0
+
+# ============================================================================
+# UTILITIES
+# ============================================================================
+pyyaml==6.0.1
+tqdm==4.67.1
+Pillow>=10.1.0
+requests>=2.31.0,<3
+pydantic>=2.0.0
+
+# ============================================================================
+# DATA COLLECTION
+# ============================================================================
+arxiv==1.4.7
+
+# Keep Unsloth-compatible stack (install training deps via install_training_deps.sh first)
+datasets>=3.4.1,<4.4.0
+trl>=0.18.2,<=0.24.0

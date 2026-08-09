@@ -1,0 +1,65 @@
+# ============================================================================
+# RESEARCHBENCH FINE-TUNING (reference — use researchbench_gpu.yaml on this machine)
+# ============================================================================
+# This machine: NVIDIA GeForce RTX 3050 6GB Laptop GPU
+# Use: configs/training/researchbench_gpu.yaml
+#
+# Build data:
+#   PYTHONPATH=. python scripts/data_collection/build_researchbench_sft.py
+#   PYTHONPATH=. python scripts/data_collection/process_researchbench.py
+#
+# GPU train:
+#   bash scripts/training/train_researchbench_gpu.sh
+
+model:
+  name: "Qwen/Qwen2.5-0.5B-Instruct"
+  pretrained: true
+  load_in_4bit: true
+  bnb_4bit_compute_dtype: "float16"
+  max_seq_length: 4096
+
+training:
+  output_dir: "./results/training/researchbench"
+  num_train_epochs: 5
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_steps: 5
+  logging_steps: 1
+  eval_steps: 3
+  save_steps: 15
+  save_total_limit: 2
+  optim: "paged_adamw_8bit"
+  seed: 42
+
+lora:
+  r: 16
+  lora_alpha: 32
+  target_modules: ["q_proj", "v_proj"]
+  lora_dropout: 0.05
+  bias: "none"
+
+data:
+  train_file: "./data/researchbench/processed/train.jsonl"
+  val_file: "./data/researchbench/processed/val.jsonl"
+  test_file: "./data/researchbench/processed/test.jsonl"
+  max_samples: null
+
+logging:
+  use_wandb: false
+  project_name: "researchbench-finetuning"
+  entity: null
+  notes: "ResearchBench trust-evaluation SFT on Qwen2.5-0.5B"
+
+device:
+  cuda: true
+  device_id: 0
+
+reproducibility:
+  seed: 42
+  deterministic: false
+
+cpu_dev: false

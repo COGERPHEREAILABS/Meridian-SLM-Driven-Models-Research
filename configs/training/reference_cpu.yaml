@@ -1,0 +1,40 @@
+# MERIDIAN 0.1 — CPU-scale reference campaign configuration.
+#
+# Executes the full registered experimental protocol (baseline, main, holdout,
+# no_latex, lora_r8, epoch_1) on an ungated, CPU-trainable reference model.
+# The production-scale configuration (Qwen2.5-0.5B) is in gpu_local.yaml and
+# requires a CUDA GPU.
+
+model:
+  # Reference base: SmolLM2-135M-Instruct, LoRA targets q_proj/v_proj
+  dev_model_name: "HuggingFaceTB/SmolLM2-135M-Instruct"
+  max_seq_length: 512
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  dev_target_modules: ["q_proj", "v_proj"]
+
+training:
+  output_dir: "./results/training/reference_cpu"
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 2
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  warmup_steps: 20
+  logging_steps: 10
+  save_steps: 10000        # no mid-run checkpoints on CPU
+  save_total_limit: 1
+  optim: "adamw_torch"
+
+data:
+  train_file: "data/processed/train.jsonl"
+  val_file: "data/processed/val.jsonl"
+  max_samples: null
+
+reproducibility:
+  seed: 42
+
+cpu_dev: true

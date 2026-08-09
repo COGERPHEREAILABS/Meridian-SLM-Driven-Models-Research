@@ -1,0 +1,44 @@
+# MERIDIAN 0.1 — GPU reference campaign (ungated SmolLM2, same protocol as reference_cpu)
+#
+# Runs the full ablation protocol on GPU (~minutes instead of hours on CPU).
+# Does NOT require HF gated access.
+#
+#   PYTHONPATH=. python scripts/evaluation/run_reference_campaign.py \
+#       --config configs/training/reference_gpu.yaml
+
+model:
+  dev_model_name: "HuggingFaceTB/SmolLM2-135M-Instruct"
+  max_seq_length: 768
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  dev_target_modules: ["q_proj", "v_proj"]
+
+training:
+  output_dir: "./results/training/reference_gpu"
+  num_train_epochs: 3
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 1   # effective batch = 8
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  warmup_steps: 20
+  logging_steps: 10
+  save_steps: 10000
+  save_total_limit: 1
+  optim: "adamw_torch"
+
+data:
+  train_file: "data/processed/train.jsonl"
+  val_file: "data/processed/val.jsonl"
+  max_samples: null
+
+device:
+  cuda: true
+  device_id: 0
+
+reproducibility:
+  seed: 42
+
+cpu_dev: false

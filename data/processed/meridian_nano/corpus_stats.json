@@ -1,0 +1,59 @@
+{
+  "total": 1595,
+  "train": 1275,
+  "val": 158,
+  "test": 162,
+  "per_task": {
+    "all": {
+      "proofread": 230,
+      "latex": 413,
+      "academic": 130,
+      "chat": 324,
+      "code": 198,
+      "identity": 40,
+      "restraint": 100,
+      "hard_negative": 60,
+      "instruction": 100
+    },
+    "train": {
+      "chat": 259,
+      "latex": 330,
+      "proofread": 184,
+      "code": 158,
+      "instruction": 80,
+      "restraint": 80,
+      "academic": 104,
+      "identity": 32,
+      "hard_negative": 48
+    },
+    "val": {
+      "instruction": 10,
+      "chat": 32,
+      "latex": 41,
+      "code": 19,
+      "proofread": 23,
+      "academic": 13,
+      "hard_negative": 6,
+      "restraint": 10,
+      "identity": 4
+    },
+    "test": {
+      "latex": 42,
+      "academic": 13,
+      "chat": 33,
+      "instruction": 10,
+      "proofread": 23,
+      "hard_negative": 6,
+      "code": 21,
+      "identity": 4,
+      "restraint": 10
+    }
+  },
+  "per_source": {
+    "manual": 120,
+    "synthetic": 561,
+    "augmented": 92,
+    "template": 822
+  },
+  "seed": 42
+}

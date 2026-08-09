@@ -1,0 +1,20 @@
+% AUTO-GENERATED from ablation suite results
+\begin{table}[H]
+\centering
+\caption{Top-5 hyperparameter configurations from the 50-combination ablation
+suite (seed 42, greedy). Epochs and learning rate are the most critical axes.}
+\label{tab:hyperparameter_sensitivity}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Rank} & \textbf{rank} & \textbf{alpha} & \textbf{dropout} & \textbf{epochs} & \textbf{lr} & \textbf{ROUGE-L}\\
+\midrule
+1 & 32 & 32 & 0.2 & 3 & 5e-4 & 0.8196 \\
+2 & 8  & 64 & 0.0 & 5 & 5e-5 & 0.8024 \\
+3 & 8  & 16 & 0.2 & 3 & 2e-4 & 0.7324 \\
+4 & 32 & 8  & 0.05 & 1 & 5e-4 & 0.6557 \\
+5 & 4  & 32 & 0.1 & 1 & 5e-4 & 0.6538 \\
+\midrule
+\multicolumn{6}{r}{Mean (50 runs) / std} & 0.4555 / 0.1343 \\
+\bottomrule
+\end{tabular}
+\end{table}

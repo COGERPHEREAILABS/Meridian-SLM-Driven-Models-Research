@@ -1,0 +1,200 @@
+# ============================================================================
+# PYTHON
+# ============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ============================================================================
+# VIRTUAL ENVIRONMENTS
+# ============================================================================
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv
+
+# ============================================================================
+# IDE AND EDITOR
+# ============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.env.local
+*.sublime-project
+*.sublime-workspace
+
+# ============================================================================
+# JUPYTER NOTEBOOKS
+# ============================================================================
+.ipynb_checkpoints
+*.ipynb_checkpoints
+.jupyter
+
+# ============================================================================
+# DATA AND MODELS (Large files - Store in DVC or separate storage)
+# ============================================================================
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/*.example
+!data/raw/*.csv.example
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/*.json
+!data/processed/*.jsonl
+!data/processed/*.csv
+!data/processed/meridian_nano/
+!data/processed/meridian_nano/*
+data/processed/v1_20260612/
+data/external/*
+!data/external/.gitkeep
+models/checkpoints/*
+!models/checkpoints/.gitkeep
+models/final/*
+!models/final/.gitkeep
+*.pth
+*.pt
+*.bin
+*.safetensors
+*.json
+!configs/*.json
+!models/meridian_nano_gguf_files/export_manifest.json
+
+# ============================================================================
+# TRAINING OUTPUTS
+# ============================================================================
+results/
+logs/
+runs/
+tensorboard/
+wandb/
+*.log
+*.csv
+!results/.gitkeep
+
+# ============================================================================
+# RESEARCH AND EXPERIMENTATION
+# ============================================================================
+notebooks/exploratory/*
+!notebooks/exploratory/.gitkeep
+scratch/
+*.tmp
+
+# ============================================================================
+# Unsloth compilation cache (regenerated on first run)
+# ============================================================================
+unsloth_compiled_cache/
+*.zip
+
+# ============================================================================
+# OS-SPECIFIC
+# ============================================================================
+.DS_Store
+Thumbs.db
+.AppleDouble
+.LSOverride
+
+# ============================================================================
+# CUDA AND GPU
+# ============================================================================
+*.cubin
+*.cu.cpp
+
+# ============================================================================
+# DEPENDENCIES
+# ============================================================================
+poetry.lock
+Pipfile.lock
+
+# ============================================================================
+# ENVIRONMENT FILES
+# ============================================================================
+.env
+.env.*.local
+*.pem
+*.key
+config.local.yaml
+
+# ============================================================================
+# TESTING COVERAGE
+# ============================================================================
+.coverage
+.pytest_cache/
+htmlcov/
+.tox/
+
+# ============================================================================
+# BUILD AND DISTRIBUTION
+# ============================================================================
+__pycache__/
+*.py[cod]
+**/dist/
+**/build/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ============================================================================
+# LOCAL SETUP / SECRETS
+# ============================================================================
+.env
+.env.*.local
+*.pem
+*.key
+config.local.yaml
+scripts/setup/__pycache__/
+
+# ============================================================================
+# MODEL BINARIES (large files — published as GitHub Release assets, not in git)
+# ============================================================================
+*.gguf
+*.ggml
+!models/meridian_nano_gguf/Modelfile*
+!models/meridian_nano_gguf_files/export_manifest.json
+!models/meridian_0.1_gguf/Modelfile
+!models/meridian_0.1_fp16_merged/Modelfile*
+
+# ============================================================================
+# LaTeX build artifacts
+# ============================================================================
+paper/manuscript/*.aux
+paper/manuscript/*.log
+paper/manuscript/*.out
+paper/manuscript/*.toc
+paper/manuscript/*.lof
+paper/manuscript/*.lot
+paper/manuscript/*.bbl
+paper/manuscript/*.blg
+paper/manuscript/*.fls
+paper/manuscript/*.fdb_latexmk
+
+# ============================================================================
+# Large model caches / downloads (not for version control)
+# ============================================================================
+models/*/checkpoint-*/

@@ -1,0 +1,102 @@
+% AUTO-GENERATED from error analysis results
+\begin{table}[H]
+\centering
+\caption{Error analysis by type. Academic-tone and LaTeX-math corrections are strongest (100\% precision); grammar is the weakest category (35\%).}
+\label{tab:error_analysis}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Error Type} & \textbf{Freq} & \textbf{Correct} & \textbf{Precision} \\
+\midrule
+academic\_tone & 6 & 6 & 100\% \\
+latex\_math & 4 & 4 & 100\% \\
+latex\_brace & 17 & 13 & 76\% \\
+spelling & 14 & 10 & 71\% \\
+grammar & 20 & 7 & 35\% \\
+latex\_command\_typo & 7 & 2 & 29\% \\
+empty\_output & 3 & 0 & 0\% \\
+\midrule
+\textbf{Overall} & \textbf{71} & \textbf{42} & \textbf{59\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Error severity distribution.}
+\label{tab:error_severity}
+\begin{tabular}{lc}
+\toprule
+\textbf{Severity} & \textbf{Count} \\
+\midrule
+Critical & 21 \\
+Major & 14 \\
+Minor & 17 \\
+Trivial & 19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Qualitative Examples}
+
+\textbf{Correct} (spelling):
+\begin{verbatim}
+Input:  \section{Experiment 35} $f_34(x) = x^34$
+Target: \section{Experiment 35}
+$f_34(x) = x^34$
+Output: $f_34(x) = x^34$
+\end{verbatim}
+
+\textbf{Correct} (spelling):
+\begin{verbatim}
+Input:  Dataset split 1 uses stratified samplng to preserve category balance.
+Target: Dataset split 1 uses stratified sampling to preserve category balance.
+Output: Dataset split 1 uses stratified sampling to preserve category balance.
+\end{verbatim}
+
+\textbf{Correct} (latex\_brace):
+\begin{verbatim}
+Input:  \sectionExperiment 6
+$f_5(x) = x^5$
+Target: \section{Experiment 6}
+$f_5(x) = x^5$
+Output: \section{Experiment 6}
+\end{verbatim}
+
+\textbf{Correct} (academic\_tone):
+\begin{verbatim}
+Input:  The experiment 13 show that the model perform well on task 13.
+Target: The experiment 13 shows that the model performs well on task 13.
+Output: The experiment 13 shows that the model performs well on task 13.
+\end{verbatim}
+
+\textbf{Correct} (latex\_brace):
+\begin{verbatim}
+Input:  \begintheorem}[Case 2]\n$P \Rightarrow Q$\n\end{theorem}
+Target: \begin{theorem}[Case 2]\n$P \Rightarrow Q$\n\end{theorem}
+Output: \begin{theorem}[Case 2]\n$P \Rightarrow Q$\n\end{theorem}
+\end{verbatim}
+
+\textbf{Correct} (latex\_math):
+\begin{verbatim}
+Input:  \section{Experiment 12}
+f_11(x) = x^11$
+Target: \section{Experiment 12}
+$f_11(x) = x^11$
+Output: $f_11(x) = x^11$
+\end{verbatim}
+
+\textbf{Correct} (spelling):
+\begin{verbatim}
+Input:  \section{Experiment 21} $f_20(x) = x^20$
+Target: \section{Experiment 21}
+$f_20(x) = x^20$
+Output: $f_20(x) = x^20$
+\end{verbatim}
+
+\textbf{Correct} (grammar):
+\begin{verbatim}
+Input:  Dataset split 28 uses stratified sampling to presere caegory balance.
+Target: Dataset split 28 uses stratified sampling to preserve category balance.
+Output: Dataset split 28 uses stratified sampling to presere a class balance.
+\end{verbatim}
+

@@ -1,0 +1,61 @@
+# ============================================================================
+# DEFAULT TRAINING CONFIGURATION
+# ============================================================================
+# This is the baseline configuration. Override specific values as needed.
+
+model:
+  name: "HuggingFaceTB/SmolLM2-135M-Instruct"
+  pretrained: true
+  max_seq_length: 768
+
+training:
+  output_dir: "./results/training"
+  # Smoke test on CPU/low VRAM: set num_train_epochs: 1, per_device_train_batch_size: 1,
+  # max_samples in data: 20, and data.max_samples: 20 below.
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 2
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_steps: 100
+  logging_steps: 50
+  eval_steps: 500
+  save_steps: 500
+  save_total_limit: 3
+  optim: "adamw_torch"
+  seed: 42
+
+lora:
+  r: 16
+  lora_alpha: 32
+  target_modules: ["q_proj", "v_proj"]
+  lora_dropout: 0.05
+  bias: "none"
+
+data:
+  train_file: "./data/processed/train.jsonl"
+  val_file: "./data/processed/val.jsonl"
+  test_file: "./data/processed/test.jsonl"
+  max_samples: null  # null = use all samples
+
+logging:
+  use_wandb: false
+  project_name: "meridian0-1-finetuning"
+  entity: null  # set your Weights & Biases team/user if using --use-wandb
+  notes: "Default MERIDIAN training configuration"
+
+device:
+  cuda: true
+  device_id: 0
+
+# Local 6 GB GPU: prefer gpu_local.yaml over this file:
+#   PYTHONPATH=. python scripts/training/train.py --config configs/training/gpu_local.yaml
+
+reproducibility:
+  seed: 42
+  deterministic: true
+
+# CPU development run (no GPU): PYTHONPATH=. python scripts/training/train.py --cpu-dev
+cpu_dev: false

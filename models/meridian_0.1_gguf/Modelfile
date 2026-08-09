@@ -1,0 +1,5 @@
+FROM ./meridian-0.1.Q8_0.gguf
+
+PARAMETER num_predict 256
+PARAMETER temperature 0
+PARAMETER stop "<end_of_turn>"

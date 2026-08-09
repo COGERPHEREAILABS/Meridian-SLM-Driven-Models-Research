@@ -1,0 +1,16 @@
+% AUTO-GENERATED from curriculum learning results
+\begin{table}[H]
+\centering
+\caption{Curriculum learning comparison. Easy-first and hard-first orderings outperform random shuffling; interleaved converges fastest (2 epochs to 0.60 ROUGE-L) but achieves the lowest final quality.}
+\label{tab:curriculum_learning}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Curriculum} & \textbf{ROUGE-L} & \textbf{Epochs to 0.60} & \textbf{Train Time} \\
+\midrule
+Random & 0.657 & 3 & 169s \\
+Easy-First & 0.801 & 3 & 167s \\
+Hard-First & 0.804 & 3 & 178s \\
+Interleaved & 0.600 & 2 & 180s \\
+\bottomrule
+\end{tabular}
+\end{table}

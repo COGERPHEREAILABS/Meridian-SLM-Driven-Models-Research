@@ -1,0 +1,39 @@
+# ============================================================================
+# DATA PROCESSING CONFIGURATION
+# ============================================================================
+
+data_sources:
+  arxiv:
+    enabled: true
+    count: 500
+    category: "cs.AI"
+    output_file: "data/raw/arxiv.jsonl"
+
+  manual:
+    enabled: true
+    input_file: "data/raw/manual.csv"
+    output_file: "data/raw/manual.jsonl"
+
+  synthetic:
+    enabled: true
+    input_file: "data/raw/good_samples.jsonl"
+    output_file: "data/raw/synthetic.jsonl"
+    multiplier: 3
+    error_types: ["grammar", "spelling", "latex"]
+
+processing:
+  deduplication: true
+  max_length: 1024
+  min_length: 10
+  validate_format: true
+
+splitting:
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  stratify: true
+
+output:
+  format: "jsonl"
+  encoding: "utf-8"
+  output_dir: "data/processed"

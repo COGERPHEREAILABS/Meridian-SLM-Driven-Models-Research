@@ -1,0 +1,21 @@
+{
+  "model_name": "meridian-nano",
+  "base_model": "Qwen3-0.6B",
+  "base_model_source": "ModelScope (ungated base checkpoint, Qwen3-0.6B)",
+  "lora_trainable_params": 4587520,
+  "quantization": "q4_k_m",
+  "default_variant": "meridian-nano.Q8_0.gguf",
+  "gguf_files": [
+    {"variant": "Q4_K_M", "filename": "meridian-nano.Q4_K_M.gguf", "size_mb": 378, "speed_tps": 237.5, "quant": "Q4"},
+    {"variant": "Q8_0", "filename": "meridian-nano.Q8_0.gguf", "size_mb": 610, "speed_tps": 179.2, "quant": "Q8"},
+    {"variant": "F16", "filename": "meridian-nano.F16.gguf", "size_mb": 1142, "speed_tps": 115.3, "quant": "F16"}
+  ],
+  "test_rougeL": 0.9290,
+  "test_exact_match_pct": 74.7,
+  "hardware": "NVIDIA GeForce RTX 3050 6 GB Laptop GPU",
+  "seed": 42,
+  "greedy_decoding": true,
+  "verified_in_ollama": true,
+  "repeat_penalty": 1.0,
+  "export_notes": "Exported via canonical llama.cpp convert_hf_to_gguf.py + llama-quantize. Q8_0 and F16 fully verified end-to-end; Q4_K_M correct on proofread/identity, near-correct on code."
+}

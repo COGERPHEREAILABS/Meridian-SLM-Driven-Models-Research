@@ -1,0 +1,33 @@
+# ============================================================================
+# DEPLOYMENT CONFIGURATION
+# ============================================================================
+
+api:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  workers: 4
+
+model:
+  # Resolved in order: final_model, then cpu_dev adapter, then models/final/
+  model_path: "results/training/final_model"
+  base_model: null  # set to SmolLM2-135M-Instruct for E0-only base inference
+  device: "auto"
+  dtype: "float16"
+  cache_enabled: true
+
+inference:
+  max_new_tokens: 512
+  temperature: 0.7
+  top_p: 0.9
+  do_sample: true
+
+monitoring:
+  log_requests: true
+  log_dir: "logs"
+  metrics_enabled: true
+
+security:
+  rate_limit: 100
+  rate_limit_window: 3600
+  allowed_origins: ["*"]

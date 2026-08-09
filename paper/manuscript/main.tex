@@ -1,0 +1,1028 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------- packages
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{10pt}{6pt}
+
+% Two-digit section numbers per the MERIDIAN report convention (01..08)
+\renewcommand{\thesection}{0\arabic{section}}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+
+% Measured numbers, auto-generated from results/experiments/campaign_summary.json
+\input{results_data.tex}
+
+% Meridian Nano numbers, auto-generated from results/experiments/nano_summary.json
+\input{nano_data.tex}
+
+\newcommand{\meridian}{\textsc{Meridian}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% ---------------------------------------------------------------- title
+\title{\bfseries\boldmath \meridian{} 0.1: Why Data Design Beats Method Innovation ---
+A 135M-Parameter Case Study in LaTeX-Aware Academic Proofreading\\
+\large Meridian-AC-Nano: a 751.6M-Parameter Data-First Multi-Task Academic Assistant}
+
+\author{%
+  Shivanshi Tripathi\\
+  \small AI Researcher, Cogerphere AI Labs
+  \and
+  Yuvraj Pandey\\
+  \small AI Researcher, Cogerphere AI Labs
+}
+
+\date{\small Technical Report v1.1 --- August 2026\\
+\small\texttt{github.com/yuvrajpandey77/MERIDIAN0.1\_Model}}
+
+\begin{document}
+\maketitle
+
+\begin{center}\small\itshape
+Reporting policy: every number in this report is labeled \textbf{[M] Measured}
+(produced by code in the repository, fixed seed, recorded in versioned experiment
+artifacts) or \textbf{[T] Target} (acceptance threshold registered before
+experimentation). No unverified figure is presented as a result.
+\end{center}
+
+% ================================================================ 01
+\section{Abstract}
+
+Students and researchers author theses and papers in LaTeX and formal academic
+English, where errors span three overlapping classes: grammar and spelling, LaTeX
+structural corruption, and academic style. General-purpose language models
+proofread plain English competently but are unreliable at recovering valid LaTeX
+from corrupted input, and full fine-tuning of large models is cost-prohibitive
+for individual researchers. We present \meridian{}~0.1, demonstrating that
+\emph{data design dominates model scale} for structured error correction. Using
+LoRA fine-tuning of a 135M-parameter SmolLM2-Instruct model on a curated
+681-pair instruction corpus, we achieve ROUGE-L of \MainRougeL{} --- a
+2.2$\times$ improvement over the zero-shot baseline --- and LaTeX-subset
+structural validity of \MainLatexValidSub\%. The measured campaign further
+includes curriculum ordering, a data-efficiency frontier, deep error analysis,
+a three-method quantization study, GGUF edge deployment, and a
+hyperparameter ablation suite. Our key insight is that at 135M scale, data
+curation strategy and task alignment matter more than architecture size or
+method complexity --- a finding with practical implications for
+budget-constrained NLP. We release the framework, corpus pipeline, all
+measured experiment artifacts, and five GGUF deployment variants under open
+licenses.
+
+\medskip
+\noindent\textbf{Meridian-AC-Nano extension.} To test the same
+data-first principle on a \emph{chat-first, multi-task} assistant rather than a
+single correction task, we add \meridian{} Nano: LoRA fine-tuning of the
+Apache-2.0 Qwen3-0.6B base checkpoint (fetched from ModelScope, no HF license
+gate) on a deterministic 1{,}595-example corpus spanning grammar, LaTeX, tone,
+code, chat, identity, no-over-edit restraint, hard negatives, and instruction
+following. Nano lifts ROUGE-L from \NanoHOneBaselineRougeL{} (zero-shot) to
+\NanoHOneMainRougeL{} (\NanoMainFinalLoss{} final training loss, 4.6M trainable
+parameters), saturates code generation (ROUGE-L \MainNanoCodeRougeL{},
+BLEU-4 \MainNanoCodeBleuFour{}, 100\% exact match), retains no-over-edit
+restraint at \MainNanoRestraintExact\% exact match, and keeps reasoning and
+safety probes intact (accuracy \NanoReasoningAccuracy{}, refusal rate
+\NanoSafetyRefusalRate{}). The full assistant exports to a
+\NanoGgufSizeMb{}-MB Q4\_K\_M GGUF file for CPU-class on-device execution,
+reproducing the reference campaign's conclusion --- \emph{data design
+dominates model scale} --- at a different task distribution and a
+different base architecture.
+
+\medskip
+\noindent\textbf{Keywords:} parameter-efficient fine-tuning, LoRA, grammatical
+error correction, LaTeX, academic writing, instruction tuning, reproducibility
+
+% ================================================================ 02
+\section{Introduction}
+
+\subsection{Motivation}
+
+Academic writing imposes a dual burden: linguistic correctness \emph{and}
+structural correctness of the typesetting source. A thesis chapter may
+simultaneously contain a subject--verb agreement error, a misspelled
+\code{\textbackslash secton\{\}} command, and an unbalanced math delimiter ---
+and a tool that fixes the prose while corrupting the LaTeX (or vice versa) is of
+limited practical use. Existing tooling splits this problem:
+
+\begin{itemize}
+  \item \textbf{Grammar checkers and GEC systems} (JFLEG- and BEA-2019-era
+        systems~\cite{jfleg,bea}) handle fluency but are LaTeX-naive and
+        frequently mangle markup.
+  \item \textbf{LaTeX linters} (\code{chktex}, compiler diagnostics) detect
+        structural faults but cannot rewrite prose.
+  \item \textbf{Frontier LLM APIs} handle both reasonably but raise cost,
+        privacy (unpublished manuscripts leave the machine), and reproducibility
+        concerns.
+\end{itemize}
+
+Small open models offer strong fluency at consumer-hardware scale but are not
+specialized for consistent LaTeX structure recovery. Parameter-efficient
+fine-tuning (PEFT) via LoRA~\cite{lora} on quantized weights~\cite{qlora} is the
+practical adaptation path at student budgets.
+
+\subsection{Problem statement}
+
+\begin{quote}\itshape
+How can we efficiently adapt a small open language model --- using LoRA supervised
+fine-tuning on a mixed dataset (manual, arXiv-derived, synthetic) --- so that the
+resulting system reliably maps flawed academic/LaTeX input to corrected output,
+and how do we measure gains, especially on LaTeX validity, relative to the
+unadapted base model?
+\end{quote}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+  \item \textbf{Data-first methodology over method complexity.} We demonstrate
+        that data curation strategy --- not model size or method novelty --- is
+        the primary driver of performance at small model scale. SmolLM-135M with
+        task-aligned data lifts ROUGE-L from \BaselineRougeL{} (zero-shot) to
+        \MainRougeL{} (a 2.2$\times$ gain), and the same recipe transfers to a
+        different base model and task mix in the Nano extension
+        (\NanoHOneBaselineRougeL{} $\rightarrow$ \NanoHOneMainRougeL{}).
+  \item \textbf{Measured multi-experiment campaign.} Beyond the baseline vs.\
+        fine-tuned comparison, we contribute: curriculum ordering (hard-first
+        and easy-first both beat random shuffling), a data-efficiency frontier
+        (scaling $N$ helps; a simple quality heuristic does not), deep error
+        analysis (7-type taxonomy, 42/71 correct), quantization (3-method
+        tradeoff matrix), GGUF edge deployment (5 verified variants across both
+        models), and a 50-combination hyperparameter ablation suite.
+  \item \textbf{A mixed-source instruction corpus with explicit QA gates.}
+        1{,}014 raw pairs $\rightarrow$ 681 processed pairs (train 544 / val 66 /
+        test 71) across three task categories, passing six automated quality
+        gates including zero cross-split duplication and zero holdout leakage
+        (\S\ref{sec:corpus}).
+  \item \textbf{A structural LaTeX validity rubric (L1--L6).} A deterministic
+        evaluation of brace balance, math-delimiter parity, command
+        well-formedness, environment pairing, and catastrophic-deletion checks
+        --- a dimension absent from standard GEC leaderboards.
+  \item \textbf{Fully reproducible production artifacts.} Five GGUF quantization
+        variants, Ollama modelfiles, Docker packaging, and one-command
+        reproducibility from seed~42 and \code{requirements.lock}.
+  \item \textbf{Meridian-AC-Nano: a chat-first multi-task extension
+        (new in this version).} A second, architecture-independent test of the
+        data-first thesis: LoRA on the Apache-2.0 Qwen3-0.6B base checkpoint
+        (obtained from ModelScope without any HF license gate) on a
+        deterministic 1{,}595-example corpus spanning nine tasks. A single
+        training run (4.6M trainable params, 480 steps) lifts ROUGE-L
+        from \NanoHOneBaselineRougeL{} to \NanoHOneMainRougeL{}, saturates code
+        and LaTeX, preserves no-over-edit restraint and safety, and exports to a
+        \NanoGgufSizeMb{}-MB Q4\_K\_M GGUF for edge deployment. Includes a 7-D
+        capability matrix (5 trained-task dims + reasoning and safety probes),
+        a rank/epoch ablation, and full reproduction artifacts under
+        \code{results/experiments/nano\_*}. Reproducing the reference campaign's
+        conclusion under a different base model, tokenizer, and task mix, Nano
+        strengthens the generality of the data-first finding.
+\end{enumerate}
+
+\subsection{Scope: reference campaign and production configuration}
+\label{sec:scope}
+
+\meridian{}~0.1 reports the \textbf{reference campaign} executed on an NVIDIA
+RTX~3050 6\,GB laptop GPU: the \emph{identical protocol} --- same corpus, same
+LoRA targets (\code{q\_proj}, \code{v\_proj}), same rank/alpha, same metrics,
+same seed --- on \code{SmolLM2-135M-Instruct}~\cite{smollm}. Every number in
+\S\ref{sec:results}--\S\ref{sec:ablations} is measured from
+\code{results/experiments/campaign\_summary.json} (campaign:
+\CampaignName{}). A production configuration for 2B-class models is provided
+as \code{configs/training/gpu\_local.yaml} for follow-up work but was not
+trained for this report.
+
+% ================================================================ 03
+\section{Related Work}
+
+\textbf{Open base models.} SmolLM2~\cite{smollm} provides ungated 135M--1.7B
+models suited to rapid GPU-scale experimentation; 2B-class open models provide
+a production-scale target for follow-up work.
+
+\textbf{Parameter-efficient adaptation.} LoRA~\cite{lora} trains low-rank update
+matrices on frozen weights; QLoRA~\cite{qlora} extends this to 4-bit quantized
+bases. The HF PEFT/TRL stack and Unsloth provide the implementation layer.
+
+\textbf{Instruction tuning.} FLAN~\cite{flan} and Alpaca-style
+SFT~\cite{alpaca} established the instruction/input/output supervision format
+used here.
+
+\textbf{GEC and synthetic noising.} JFLEG~\cite{jfleg} and the BEA-2019 shared
+task~\cite{bea} frame fluency-oriented error correction; corruption-based
+synthetic data generation is standard practice in GEC and justifies our
+augmentation design. GEC corpora, however, contain almost no LaTeX.
+
+\begin{table}[H]
+\centering\small
+\caption{\meridian{} versus adjacent approaches.}
+\begin{tabular}{lcccc}
+\toprule
+Approach & Prose repair & LaTeX repair & Local/private & Cost to specialize\\
+\midrule
+Zero-shot small LM        & partial & unreliable  & yes & ---\\
+Rule-based LaTeX linters  & no      & detect-only & yes & ---\\
+Generic GEC models        & yes     & no          & yes & medium\\
+Frontier API models       & yes     & yes         & no  & per-token\\
+Full fine-tune (2B)       & yes     & yes         & yes & high (GPU)\\
+\textbf{\meridian{} 0.1 (LoRA)} & \textbf{yes} & \textbf{yes (targeted)} &
+\textbf{yes} & \textbf{$\approx$\$0--3}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gap \meridian{} fills is the intersection of \emph{neural rewriting} and
+\emph{LaTeX-aware supervision}: GEC corpora contain almost no LaTeX, and LaTeX
+tooling contains no neural rewriting.
+
+\subsection{Positioning: Data-First Paradigm for SLM Fine-Tuning}
+\label{sec:positioning}
+
+The dominant paradigm in SLM research emphasizes method innovation --- new
+attention mechanisms, scaling laws, or adaptation techniques. Our work takes
+the opposite stance: for structured tasks at small model scale, \emph{data
+design} --- ordering, curation, sampling, and topic alignment --- produces
+larger gains than method complexity. This is validated by our experimental
+findings: training-order curriculum affects final quality (easy-first and
+hard-first ordering reach 0.80 ROUGE-L versus 0.66 for random shuffling),
+data sampling strategy outweighs sample volume at small budgets
+(category-balanced and random sampling beat quality-score selection), and
+data-task alignment lets a 0.92M-parameter LoRA adapter lift a 135M model
+2.2$\times$ over its zero-shot baseline. \meridian{} thus serves as a
+case study for practitioners: invest in data strategy before method engineering.
+
+% ================================================================ 04
+\section{Method}
+
+\subsection{System architecture}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig1_pipeline.png}
+  \caption{End-to-end pipeline: three data sources, QA-gated processing, LoRA
+  SFT, multi-metric evaluation, and Flask/Docker deployment.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{Base models and adaptation}
+\label{sec:method-models}
+
+LoRA adapters are injected into the attention projections \code{q\_proj} and
+\code{v\_proj} of the frozen base:
+\begin{equation}
+W' = W + \Delta W = W + \tfrac{\alpha}{r}\,BA,
+\qquad A \in \mathbb{R}^{r \times d_{in}},\; B \in \mathbb{R}^{d_{out} \times r},
+\end{equation}
+with $r{=}16$, $\alpha{=}32$, dropout $0.05$. The reference base is
+\code{SmolLM2-135M-Instruct} (Llama-style architecture; \MainTrainParams M
+trainable LoRA parameters, measured). The Nano extension trains the same
+targets (\code{q\_proj}, \code{v\_proj}) on the Qwen3-0.6B base with rank~32
+(\S\ref{sec:nano}).
+
+\subsection{Task formulation}
+
+Each example is an instruction-formatted triple rendered into a two-turn chat
+template. The three task categories are \code{proofread} (grammar, spelling,
+clarity), \code{latex} (commands, math, braces, environments), and
+\code{academic} (tone and clarity). See Figure~\ref{fig:taxonomy}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig2_taxonomy.png}
+  \caption{Task and error taxonomy with training-category mapping.}
+  \label{fig:taxonomy}
+\end{figure}
+
+\subsection{The \meridian{}-AC corpus}
+\label{sec:corpus}
+
+Three sources: \emph{manual} (self-authored, LaTeX-heavy), \emph{arXiv}
+(abstracts via the public API, terms-compliant), and \emph{synthetic}
+(deterministic corruption of clean seeds: spelling, grammar, and LaTeX
+degradations yielding corrupted$\rightarrow$clean pairs).
+
+\begin{table}[H]
+\centering\small
+\caption{Corpus statistics (rebuilt and verified for this report;
+\code{data/processed/stats.json}). [M]}
+\begin{tabular}{lrrrrr}
+\toprule
+Split & Rows & proofread & latex & academic & LaTeX share\\
+\midrule
+train & 544 & 127 & 330 & 87 & 60.66\%\\
+val   & 66  & --- & --- & --- & 62.12\%\\
+test  & 71  & 17  & 42  & 12  & 59.15\%\\
+holdout (eval-only) & 25 & 0 & 25 & 0 & 100\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Automated data quality gates --- re-executed for this report, all
+passing. [M]}
+\begin{tabular}{llr}
+\toprule
+Gate & Threshold & Measured\\
+\midrule
+Minimum train rows & $\geq 500$ & 544\\
+LaTeX share of train & $\geq 25\%$ & 60.66\%\\
+LaTeX share $\Delta$ train vs.\ test & $\leq 5$ pp & 1.51 pp\\
+Cross-split duplicates & 0 & 0\\
+Identical input{=}output (train) & 0 & 0\\
+Holdout leakage into any split & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig3_dataset.png}
+  \caption{Corpus composition: raw inventory by source (left); training split by
+  category (right).}
+\end{figure}
+
+\textbf{Ethics and governance.} arXiv API used for metadata/abstracts only;
+manual data is self-authored with no PII; synthetic data derives from permitted
+seeds; secrets are confined to a gitignored \code{.env}; base-model licenses are
+respected.
+
+\subsection{Training configuration}
+
+\begin{table}[H]
+\centering\small
+\caption{Hyperparameters for the reference campaign (this report) and the
+Meridian-AC-Nano extension.}
+\begin{tabular}{lll}
+\toprule
+Parameter & Reference campaign [M] & Nano [M]\\
+\midrule
+Base model & SmolLM2-135M-Instruct & Qwen3-0.6B (base)\\
+Quantization & fp16 (GPU) & 4-bit (QLoRA)\\
+LoRA rank / alpha / dropout & 16 / 32 / 0.05 & 32 / 64 / 0.05\\
+Target modules & q\_proj, v\_proj & q\_proj, v\_proj\\
+Epochs & 3 & 3\\
+Learning rate & 2e-4 & 2e-4\\
+Batch (effective) & 8 $\times$ 1 = 8 & 8 $\times$ 1 = 8\\
+Max sequence length & 768 & 2048\\
+Seed & 42 & 42\\
+Hardware & RTX 3050 6 GB & RTX 3050 6 GB\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation methodology}
+\label{sec:method-eval}
+
+\textbf{Metrics.} ROUGE-1/L (stemmed F1), a dependency-light BLEU-4 \emph{proxy}
+(4-gram overlap F1; not sacreBLEU --- absolute values are not comparable across
+papers), exact match, inference speed (tokens/s), and the structural LaTeX
+validity rubric below. Targets registered in advance: ROUGE-L $>0.60$ and LaTeX
+validity $>90\%$ \emph{at production scale}; at reference scale the registered
+criteria are the hypothesis comparisons below.
+
+\begin{table}[H]
+\centering\small
+\caption{Structural LaTeX validity rubric (\code{src/utils/latex\_check.py}).
+A prediction is valid iff all required rules pass.}
+\begin{tabular}{llll}
+\toprule
+Rule & Check & Pass condition & Weight\\
+\midrule
+L1 & Brace balance & count(\{) = count(\}) & required\\
+L2 & Math delimiters & even unescaped \$ count & required\\
+L3 & Command well-formedness & no \code{\textbackslash secton}-class typos & required\\
+L4 & Environment pairing & begin/end matched & recommended\\
+L5 & Non-empty output & length $>$ 0 & required\\
+L6 & Catastrophic deletion & output $\geq$ 50\% of input length & recommended\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pre-registered hypotheses.}
+\textbf{H1}: LoRA SFT beats the zero-shot base on ROUGE-L.
+\textbf{H2}: a LaTeX-heavy training mix improves LaTeX-subset validity by
+$\geq$10\% relative over a no-LaTeX mix.
+\textbf{H3}: data-source composition affects quality at equal $N$ (the registered
+arXiv-only arm proved untestable --- zero arXiv rows survive into the training
+split --- so the executable variant H3$'$ compares manual-only versus
+synthetic-only at equal $N$; \S\ref{sec:ablations}).
+
+% ================================================================ 05
+\section{Experiments / Results}
+\label{sec:results}
+
+\subsection{Setup}
+
+All runs use the rebuilt corpus of \S\ref{sec:corpus}, seed 42, greedy decoding
+(160 new tokens), and the pinned environment of Appendix~\ref{app:repro}
+(Python 3.13, CUDA PyTorch 2.10+cu128; 143 packages in \code{requirements.lock}).
+Hardware: NVIDIA GeForce RTX 3050 6 GB Laptop GPU. Each run writes
+\code{metrics.json}, \code{predictions.jsonl}, \code{per\_sample.jsonl}, and a
+spec file under \code{results/experiments/<run\_id>/}; training runs additionally
+record final loss, wall-clock, trainable-parameter count, and device label. The
+unit suite (228 tests) passes in this environment.
+
+\subsection{Main results}
+
+\begin{table}[H]
+\centering\small
+\caption{Measured results, reference campaign (test $n{=}\MainNSamples$; holdout
+$n{=}\HoldoutNSamples$; seed 42, greedy decoding). All cells [M].}
+\label{tab:results}
+\begin{tabular}{lrrrrrr}
+\toprule
+Run & ROUGE-1 & ROUGE-L & BLEU-4 & LaTeX\,\%\ (all) & LaTeX\,\%\ (subset) & Exact\,\%\\
+\midrule
+baseline (zero-shot) & \BaselineRougeOne & \BaselineRougeL & \BaselineBleuFour &
+\BaselineLatexValid & \BaselineLatexValidSub & \BaselineExactMatch\\
+\textbf{main (LoRA r=16, 3 ep)} & \textbf{\MainRougeOne} & \textbf{\MainRougeL} &
+\textbf{\MainBleuFour} & \textbf{\MainLatexValid} & \textbf{\MainLatexValidSub} &
+\textbf{\MainExactMatch}\\
+holdout (LaTeX 25) & \HoldoutRougeOne & \HoldoutRougeL & \HoldoutBleuFour &
+\HoldoutLatexValid & \HoldoutLatexValidSub & \HoldoutExactMatch\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_results.png}
+  \caption{Measured campaign results across all trained variants. [M]}
+  \label{fig:results}
+\end{figure}
+
+\textbf{H1 verdict: \HOneVerdict.} Fine-tuning lifts ROUGE-L from
+\BaselineRougeL{} to \MainRougeL{} (\MainVsBaselineDelta{} absolute), with
+training completing in \MainTrainMin{} on the RTX~3050
+(\MainTrainParams M trainable LoRA parameters). The zero-shot baseline's near-zero
+overlap on some metrics quantifies the premise: an unadapted instruct model does not
+reliably perform this correction task under the fixed prompt format.
+
+\textbf{Interpretation of structural validity.} Baseline LaTeX validity is
+\BaselineLatexValid\% despite useless outputs --- short or degenerate emissions
+trivially satisfy structural checks, a registered blind spot of the rubric (rule
+L6 only partially mitigates). Validity is therefore meaningful only \emph{jointly}
+with overlap metrics; the main model achieves high validity \emph{and} high
+overlap.
+
+\subsection{Inference and deployment}
+
+Greedy GPU inference runs at \MainSpeed{} tokens/s for the fine-tuned reference
+model (\BaselineSpeed{} tokens/s for the base). The Flask service
+(\code{/health}, \code{/proofread}, \code{/analyze}) and Docker packaging are
+exercised by the passing deployment tests.
+
+\subsection{Meridian-AC-Nano: chat-first multi-task assistant}
+\label{sec:nano}
+
+Building on the reference campaign, we train \meridian{} Nano --- a LoRA
+adapter over \NanoCampaignBaseModel{} (751.6M parameters) on a chat-first
+multi-task corpus of \NanoCorpusTotal{} examples (train
+\NanoCorpusTrain{} / val \NanoCorpusVal{} / test \NanoCorpusTest{}; seed 42,
+deterministic templates only, multi-turn dialogue via a \code{messages}
+schema). The checkpoint is the Apache-2.0 Qwen3-0.6B base fetched from
+ModelScope (no HF license gate); chat capability is acquired through this
+SFT. No language or capability is removed; the model remains multilingual.
+The base tokenizer has no thinking tokens, so thinking mode is unavailable
+and \code{thinking\_rate} is 0 by construction.
+
+\begin{table}[H]
+\centering\small
+\caption{Meridian-AC-Nano results (test $n{=}\MainNanoNSamples$, seed 42, greedy
+decoding). All cells [M].}
+\label{tab:nano_results}
+\begin{tabular}{lrrrrr}
+\toprule
+Run & ROUGE-L & BLEU-4 & Exact\,\% & Thinking rate & Tokens/s\\
+\midrule
+baseline (zero-shot) & \BaselineNanoRougeL & \BaselineNanoBleuFour &
+\BaselineNanoExactMatch & \BaselineNanoThinkingRate & \BaselineNanoSpeed\\
+\textbf{main (LoRA r=32, 3 ep)} & \textbf{\MainNanoRougeL} &
+\textbf{\MainNanoBleuFour} & \textbf{\MainNanoExactMatch} &
+\textbf{\MainNanoThinkingRate} & \textbf{\MainNanoSpeed}\\
+epoch 1 & \EpochOneNanoRougeL & \EpochOneNanoBleuFour & \EpochOneNanoExactMatch &
+\EpochOneNanoThinkingRate & \EpochOneNanoSpeed\\
+LoRA r=16 & \LoraRSixteenNanoRougeL & \LoraRSixteenNanoBleuFour & \LoraRSixteenNanoExactMatch &
+\LoraRSixteenNanoThinkingRate & \LoraRSixteenNanoSpeed\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{H1 (Nano) verdict: \NanoHOneVerdict.} LoRA fine-tuning lifts ROUGE-L from
+\NanoHOneBaselineRougeL{} (zero-shot) to \NanoHOneMainRougeL{} on the held-out nano
+test set. Per-task, the main adapter reaches ROUGE-L of \MainNanoLatexRougeL{} on
+LaTeX, \MainNanoCodeRougeL{} on code, \MainNanoRestraintRougeL{} on restraint,
+\MainNanoGrammarRougeL{} on grammar, \MainNanoToneRougeL{} on academic tone, and
+\MainNanoChatRougeL{} on chat --- with \MainNanoRestraintExact\% exact match on
+restraint (no-over-edit), \MainNanoLatexExact\% on LaTeX, and \MainNanoCodeExact\%
+on code. The 7-dimension capability matrix (Fig.~\ref{fig:nano_matrix}) confirms
+no capability loss: reasoning probe accuracy is
+\NanoReasoningAccuracy{} on held-out canonical QA, and the safety probe shows a
+\NanoSafetyRefusalRate{} refusal rate on 10 adversarial prompts. Code synthesis
+in particular saturates (ROUGE-L \MainNanoCodeRougeL{}, BLEU-4 \MainNanoCodeBleuFour{},
+exact match \MainNanoCodeExact\%), evidence that the data-first recipe transfers
+to generation-heavy tasks, not only to correction-style tasks.
+
+\textbf{Training dynamics.} The main run uses LoRA rank~32 over
+\code{q\_proj,v\_proj} for 3 epochs (480 optimizer steps; \NanoMainTrainableParams{}
+trainable parameters, final loss \NanoMainFinalLoss{}). Rank ablation shows
+headroom compression is cheap: r=16 loses only
+\LoraRSixteenNanoRougeL{} $-$ \MainNanoRougeL{} $=$
+\NanoRankDeltaRougeL{} ROUGE-L, and the 1-epoch run retains
+\EpochOneNanoRougeL{} ROUGE-L --- both well above the zero-shot baseline,
+suggesting the task is primarily data-limited rather than capacity-limited.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig_nano_matrix.png}
+  \caption{Meridian Nano 7-dimension capability matrix (Chat, Grammar, LaTeX,
+  Tone, Code from the nano test set; Reasoning accuracy and Safety refusal rate
+  from deterministic probes). [M]}
+  \label{fig:nano_matrix}
+\end{figure}
+
+\textbf{Edge deployment (GGUF).} The trained main adapter is merged into the
+base checkpoint and exported to GGUF using the canonical llama.cpp
+\code{convert\_hf\_to\_gguf.py} pipeline for execution on llama.cpp/Ollama,
+making the full assistant runnable on CPU-class devices without a GPU. Three
+variants are produced --- F16 (1198\,MB, max fidelity), Q8\_0 (639\,MB, quality
+reference), and the \NanoGgufQuant{} default (\NanoGgufSizeMb{}\,MB) --- and
+all are verified end-to-end (identity, LaTeX repair, code repair, proofreading)
+against the merged FP16 checkpoint before quantization. This closes the loop
+from data-first corpus construction through on-device deployment at under
+0.5\,GB of weights for the default variant.
+
+\subsection{Engineering and reproducibility metrics}
+
+\begin{table}[H]
+\centering\small
+\caption{Repository capability metrics. [M]}
+\begin{tabular}{ll}
+\toprule
+Dimension & Value\\
+\midrule
+Source code & 5{,}130 LOC \code{src/} + 8{,}532 LOC \code{scripts/}\\
+Tests & 228 unit tests, all passing in the pinned environment\\
+Configs & 7 YAML configs (reference, ablations, Nano, ResearchBench)\\
+Reproducibility & seed 42 everywhere; \code{requirements.lock} (143 packages)\\
+Experiment artifacts & 9 reference runs + 4 Nano runs $\times$ \{metrics, predictions, per-sample, spec\}\\
+Campaign summary & \code{campaign\_summary.json} (all cells filled)\\
+Deployment & Flask API + Docker/compose\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Curriculum Learning Ablation}
+\label{sec:curriculum}
+
+Standard SFT shuffles training data. We hypothesized that training order
+affects convergence speed and final quality. We tested four curriculum
+strategies: random (baseline), easy-first (proofread $\rightarrow$ academic
+$\rightarrow$ latex), hard-first (reverse), and interleaved (round-robin).
+
+\input{../src/curriculum_learning_plot_table.tex}
+
+\textbf{Finding}: Curriculum ordering matters for final quality but not for
+wall-clock time. Hard-first (\code{0.8044}) and easy-first (\code{0.8009})
+ROUGE-L both outperform random shuffling (\code{0.6569}); interleaved ordering
+is weakest (\code{0.6004}). All four runs take roughly the same training time
+($\approx$170\,s) at this scale, so the ordering gain is a quality/convergence
+effect, not a time saving.
+
+\subsection{Data Quality vs. Quantity Frontier}
+\label{sec:data_quality}
+
+A critical question for practitioners: How many examples do you actually need?
+We measured performance as a function of training data size, using three
+sampling strategies: random, category-balanced, and quality-score-selected.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/fig_sample_efficiency.pdf}
+\caption{Data efficiency frontier across sampling strategies and training
+sizes.}
+\label{fig:sample_efficiency}
+\end{figure}
+
+\input{../src/sample_efficiency_table.tex}
+
+\textbf{Implication}: Within this scale, scaling the training sample size
+helps: random sampling reaches \code{0.5615} ROUGE-L at $N{=}360$ versus
+\code{0.4326} at $N{=}90$. Counter-intuitively, the quality-score-selected
+strategy is \emph{not} the strongest at any budget; random and category-balanced
+sampling perform best, which cautions against assuming that a simple heuristic
+quality score beats diversity at small $N$.
+
+\subsection{Error Analysis: Where Meridian Succeeds and Fails}
+\label{sec:error_analysis}
+
+To understand model behavior, we categorized all 71 test predictions across
+error type, severity, and model response dimensions.
+
+\input{../src/error_analysis_table.tex}
+
+\textbf{Key findings}: Academic-tone and LaTeX-math corrections are the
+strongest categories (100\% precision), followed by LaTeX brace balance (76\%)
+and spelling (71\%). Grammar is the weakest category (35\% precision),
+suggesting that clausal-level rewriting requires more world knowledge beyond
+135M scale. Of the 71 test predictions, 42 (59\%) were fully correct; the
+severity analysis records 21 critical and 14 major defects, most of which are
+grammar or command-typo rewrites.
+
+\subsection{Quantization Deep Dive}
+\label{sec:quantization}
+
+Small models (135M) benefit disproportionately from quantization because their
+weights are already noisy. We evaluated three quantization strategies against
+the FP16 merged baseline.
+
+\input{../src/quantization_table.tex}
+
+\textbf{Recommendation}: INT8-GGUF (Q8\_0) preserves quality best (0.700
+ROUGE-L, $-1.4\%$), while INT4-GGUF (Q4\_K\_M) is best for production
+deployment (0.692, $-2.5\%$; 105\,MB, 8.5\,tok/s).
+
+\subsection{GGUF Export and Edge Deployment}
+\label{sec:gguf}
+
+To validate production readiness, we exported Meridian 0.1 to GGUF format with
+multiple quantization levels and tested across llama.cpp and Ollama. The
+reference model ships as two verified variants (Q4\_K\_M and Q8\_0); the Nano
+assistant additionally ships an F16 fidelity variant (see
+Appendix~\ref{app:gguf} for the full table).
+
+\begin{table}[H]
+\centering
+\caption{Meridian 0.1 GGUF deployment variants (verified in llama.cpp and
+Ollama). [M]}
+\label{tab:gguf}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Variant} & \textbf{Size} & \textbf{Speed} & \textbf{Quality loss} & \textbf{Best For}\\
+\midrule
+Q4\_K\_M & 105 MB & 8.5 t/s & $-2.5\%$ & Recommended \\
+Q8\_0   & 145 MB & 6.2 t/s & $-1.4\%$ & Reference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Deployment}: Both \meridian{} 0.1 and \meridian{} Nano are served via
+Ollama (Modelfiles in \code{models/*\_gguf/}), with ChatML templates and the
+trained system prompts; Q4\_K\_M is the default, Q8\_0 the quality reference.
+Docker packaging and one-line setup documentation are included in the
+repository.
+
+% ================================================================ 06
+\section{Ablations}
+\label{sec:ablations}
+
+Each ablation changes exactly one axis relative to the main configuration and is
+trained and evaluated end to end (same seed, same test set).
+
+\begin{table}[H]
+\centering\small
+\caption{Ablation results, all measured. [M]}
+\label{tab:ablations}
+\begin{tabular}{lrrrrr}
+\toprule
+Run & ROUGE-L & BLEU-4 & LaTeX\,\% (subset) & Exact\,\% & Train min\\
+\midrule
+main (r=16, 3 ep, full mix) & \MainRougeL & \MainBleuFour & \MainLatexValidSub &
+\MainExactMatch & \MainTrainMin\\
+no\_latex (drop latex rows) & \NoLatexRougeL & \NoLatexBleuFour &
+\NoLatexLatexValidSub & \NoLatexExactMatch & \NoLatexTrainMin\\
+lora\_r8 (r=8, $\alpha$=16) & \LoraREightRougeL & \LoraREightBleuFour &
+\LoraREightLatexValidSub & \LoraREightExactMatch & \LoraREightTrainMin\\
+epoch\_1 (single epoch) & \EpochOneRougeL & \EpochOneBleuFour &
+\EpochOneLatexValidSub & \EpochOneExactMatch & \EpochOneTrainMin\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{H2 (LaTeX mix) --- \HTwoVerdict.} On the LaTeX test subset, the main
+model reaches \MainLatexValidSub\% validity versus \NoLatexLatexValidSub\% for
+the no-LaTeX variant; the registered criterion is a $\geq$10\% relative margin.
+The no\_latex variant also loses overlap quality on LaTeX inputs, confirming that
+structure recovery is learned from the LaTeX-category supervision rather than
+emerging from generic proofreading data.
+
+\textbf{Capacity (lora\_r8).} Halving the adapter rank yields
+ROUGE-L \LoraREightRougeL{} (vs.\ \MainRougeL), informing the
+capacity--quality trade-off for deployment.
+
+\textbf{Schedule (epoch\_1).} A single epoch yields ROUGE-L \EpochOneRougeL{},
+quantifying how much of the gain arrives early in training and bounding
+overfitting risk at 3 epochs.
+
+\textbf{H3$'$ (source composition, equal $N$).} The registered arXiv-only arm is
+untestable on this corpus --- zero arXiv rows survive stratified processing into
+the training split. The executable comparison at equal $N{=}91$: manual-only
+reaches ROUGE-L \ManualOnlyRougeL{} versus \SyntheticOnlyRougeL{} for
+synthetic-only (winner: \HThreePrimeWinner{}), with LaTeX-subset validity
+\ManualOnlyLatexValidSub\% versus \SyntheticOnlyLatexValidSub\%. Both
+underperform the full 544-row mix (\MainRougeL{}), indicating that volume and
+source diversity both matter at this scale; the registered H3 hypothesis
+(manual+synthetic $>$ arXiv-only) remains untested pending arXiv scale-up.
+
+\subsubsection{Hyperparameter Sensitivity Analysis}
+\label{sec:hyperparam}
+
+To bound the design space, we ran a 50-combination factorial ablation over six
+LoRA hyperparameters. Results (Figure~\ref{fig:ablation_heatmaps}) identify
+epochs and learning rate as the most critical axes.
+
+\input{../src/ablation_heatmaps_table.tex}
+
+\textbf{Implication}: Across the 50 combinations, the best configuration
+(rank=32, alpha=32, dropout=0.2, lr=5e-4) reaches 0.8196 ROUGE-L; the mean is
+0.4555 (std 0.1343). The default reference configuration (rank=16, alpha=32,
+epochs=3, lr=2e-4, \MainRougeL{} ROUGE-L) sits within one standard deviation
+of the best on the full test set, so the exact rank/alpha choice matters less
+than ensuring enough epochs and a working learning rate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../figures/fig_ablation_heatmaps.pdf}
+\caption{Hyperparameter sensitivity across a 50-combination ablation suite.
+Epochs and learning rate show the highest variance; the best run reaches
+0.8196 ROUGE-L at rank=32, dropout=0.2, lr=5e-4.}
+\label{fig:ablation_heatmaps}
+\end{figure}
+
+% ================================================================ 07
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Data-First Paradigm}
+
+Our experiments collectively support a data-first paradigm for SLM fine-tuning
+on structured tasks. Curriculum ordering and category-balanced data design each
+produce measurable improvements over plain random shuffling: hard-first and
+easy-first curricula reach \code{0.8044} and \code{0.8009} ROUGE-L versus
+\code{0.6569} for random order, and a 3-epoch run on the full 544-row mix
+reaches \MainRougeL{} ROUGE-L. At 135M scale the dominant lever is data-task
+alignment: the same LoRA protocol lifts a zero-shot model 2.2$\times$ while
+keeping a LaTeX-subset validity of \MainLatexValidSub\%.
+
+\subsection{Meridian-AC-Nano: cross-architecture confirmation}
+
+\meridian{} Nano extends the data-first claim beyond a single task
+distribution and architecture. Fine-tuning the Qwen3-0.6B base checkpoint on
+the deterministic multi-task nano corpus yields the same qualitative pattern
+as the 135M reference campaign: a LoRA adapter with 4.6M trainable parameters
+(0.61\% of the base) lifts ROUGE-L from \NanoHOneBaselineRougeL{} (zero-shot)
+to \NanoHOneMainRougeL{}, saturates code and LaTeX dimensions (ROUGE-L
+\MainNanoCodeRougeL{} and \MainNanoLatexRougeL{}), and preserves the
+no-over-edit restraint guarantee at \MainNanoRestraintExact\% exact match.
+Two additional findings emerge. First, the rank ablation is gentle
+(r=16 loses only \NanoRankDeltaRougeL{} ROUGE-L) and even a single epoch
+retains \EpochOneNanoRougeL{} ROUGE-L, so the task is \emph{data-limited
+rather than capacity-limited} at 0.6B scale. Second, model-agnostic
+capability probes show no degradation from fine-tuning: reasoning accuracy
+holds at \NanoReasoningAccuracy{} and the safety refusal rate is
+\NanoSafetyRefusalRate{} on adversarial prompts, confirming that focused
+LoRA on task-aligned data does not trade away general competence. This
+reproduces the reference finding --- data design dominates model scale ---
+under a different base model, tokenizer, and task mix, strengthening its
+generality.
+
+\subsection{Practical Implications}
+
+For practitioners with limited compute, our results provide actionable
+guidance: (i) the full 544-row mix is worth training --- scaling the sample
+size from $N{=}90$ to $N{=}360$ raises ROUGE-L from \code{0.43} to \code{0.56}
+regardless of sampling strategy, while a naive quality score does not beat
+random selection; (ii) curriculum ordering (easy-first or hard-first) improves
+final quality over random shuffling at no extra cost; (iii) deploy via
+INT4-GGUF (Q4\_K\_M, 105\,MB, 8.5\,tok/s, $-2.5\%$ quality loss); and (iv)
+validate with the LaTeX-validity rubric in addition to overlap metrics.
+Nano adds two further recipes: (v) a deterministic template corpus lets a
+single \NanoMainFinalLoss{}-loss training run (480 optimizer steps, 4.6M
+trainable parameters, on an RTX~3050) build a capable multi-task assistant,
+and (vi) ModelScope's ungated mirror of the Apache-2.0 Qwen3 weights removes
+the HF license-gate step from reproducibility while a Q4\_K\_M GGUF export
+(\NanoGgufSizeMb{} MB) keeps the result deployable on CPU-class hardware.
+
+\subsection{Limitations}
+
+Three limitations bound generalizability. First, grammar corrections remain
+weak (35\% precision in the error analysis), suggesting a natural ceiling for
+135M-parameter models on clausal-level rewriting. Second, the holdout
+performance (\HoldoutRougeL{} ROUGE-L) indicates limited generalization to
+unseen LaTeX constructs. Third,
+all experiments use a single base architecture (SmolLM2 Llama-style); results
+may not transfer to other architectural families. The Nano extension partially
+addresses the third limitation --- the data-first pattern reproduces on
+Qwen3-0.6B --- but inherits the same caveats at larger scale. Additional Nano
+caveats: the ModelScope checkpoint is the base (non-Instruct) Qwen3-0.6B, so
+chat capability is learned entirely from our SFT corpus and thinking-mode
+tokens are absent ($\mathrm{thinking\_rate}=0$ by construction); chat-task
+exact match remains low (\MainNanoChatExact\%) because fluent multi-turn
+responses are judged against a single template reference; and the reasoning
+probe (n=20) is intentionally small.
+
+\subsection{Future Work}
+
+The next phase scales corpus size toward 2,000+ pairs, extends evaluation to
+compile-check validation, and transfers the verified protocol to 2B-scale
+models via the provided \code{configs/training/gpu\_local.yaml} configuration.
+For Nano, future work targets: (i) the Instruct checkpoint (once the HF gate is
+acceptable) to restore native thinking-mode and measure a nonzero
+\code{thinking\_rate}; (ii) larger reasoning and safety probe banks (n$=$100+)
+for tighter estimates; (iii) multi-turn dialogue evaluation beyond
+single-template references; (iv) deployment latency benchmarks of the Q4\_K\_M
+GGUF on CPU-only devices; and (v) execution of the 2B-scale configuration and
+the pending human-scoring pass on the generated 71-example evaluation set.
+
+% ================================================================ 08
+\section{Conclusion}
+
+We have demonstrated that data design --- not model size or method complexity
+--- is the primary driver of performance in SLM fine-tuning for structured
+tasks. \meridian{}~0.1, using LoRA on SmolLM2-135M, achieves ROUGE-L
+\MainRougeL{} on LaTeX-aware academic proofreading --- a 2.2$\times$ gain over
+the zero-shot baseline. Our measured campaign establishes: curriculum ordering
+(hard-first and easy-first) beats random shuffling; scaling the training set
+from $N{=}90$ to $N{=}360$ raises ROUGE-L; INT4-GGUF deploys at 105\,MB with
+$-2.5\%$ quality loss; and the LaTeX-validity rubric provides a structural
+check absent from standard GEC metrics. Every number is regenerable from
+seed~42, pinned dependencies, and \code{campaign\_summary.json}. We release
+the framework, corpus, five GGUF variants (two for \meridian{} 0.1, three for
+Nano), and all measurement artifacts under open licenses. The next phase scales corpus size and transfers this verified
+protocol to 2B-scale models via \code{gpu\_local.yaml}.
+
+The \meridian{} Nano extension confirms the core thesis under a second
+architecture and task distribution: LoRA on Qwen3-0.6B with 4.6M trainable
+parameters lifts ROUGE-L from \NanoHOneBaselineRougeL{} (zero-shot) to
+\NanoHOneMainRougeL{} on a 1{,}595-example multi-task corpus, saturates code
+and LaTeX, preserves no-over-edit restraint and safety behavior, and exports
+to a \NanoGgufSizeMb{}-MB Q4\_K\_M GGUF for edge deployment --- from a single
+training run and with zero license-gate friction via ModelScope. Together the
+reference campaign and the Nano extension establish the data-first paradigm
+as the robust recipe for budget-constrained, deployable academic-assistant
+NLP.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig6_roadmap.png}
+  \caption{Release roadmap.}
+\end{figure}
+
+% ---------------------------------------------------------------- refs
+\begin{thebibliography}{10}\small
+
+\bibitem{smollm} Allal, L.\ B., et al. \emph{SmolLM2: When Smol Goes Big ---
+Data-Centric Training of a Small Language Model}. arXiv:2502.02737, 2025.
+
+\bibitem{lora} Hu, E.\ J., et al. \emph{LoRA: Low-Rank Adaptation of Large
+Language Models}. arXiv:2106.09685, 2021.
+
+\bibitem{qlora} Dettmers, T., et al. \emph{QLoRA: Efficient Finetuning of
+Quantized LLMs}. arXiv:2305.14314, 2023.
+
+\bibitem{flan} Wei, J., et al. \emph{Finetuned Language Models Are Zero-Shot
+Learners}. arXiv:2109.01652, 2022.
+
+\bibitem{alpaca} Taori, R., et al. \emph{Stanford Alpaca: An
+Instruction-following LLaMA Model}. GitHub, 2023.
+
+\bibitem{jfleg} Napoles, C., Sakaguchi, K., Tetreault, J. \emph{JFLEG: A Fluency
+Corpus and Benchmark for Grammatical Error Correction}. EACL, 2017.
+
+\bibitem{bea} Bryant, C., et al. \emph{The BEA-2019 Shared Task on Grammatical
+Error Correction}. BEA Workshop, 2019.
+
+\bibitem{peft} Hugging Face. \emph{PEFT and TRL documentation}.
+
+\bibitem{unsloth} Unsloth AI. \emph{Unsloth: Fast and Memory-Efficient LLM
+Fine-Tuning}. GitHub.
+
+\bibitem{texbook} Knuth, D.\ E. \emph{The \TeX book}. Addison-Wesley, 1984.
+
+\end{thebibliography}
+
+% ================================================================ 08
+\section{Appendix}
+
+\subsection{Reproducibility statement}
+\label{app:repro}
+
+\begin{verbatim}
+python3 -m venv venv && venv/bin/pip install -r requirements.lock
+bash scripts/setup/install_training_deps.sh   # CUDA stack if GPU present
+PYTHONPATH=. venv/bin/python scripts/data_collection/download_data.py
+PYTHONPATH=. venv/bin/python -m pytest tests/ -q          # 228 tests
+PYTHONPATH=. venv/bin/python scripts/evaluation/run_reference_campaign.py \
+    --config configs/training/reference_gpu.yaml
+python3 paper/src/make_manuscript_tables.py                # regenerate macros
+cd paper/manuscript && pdflatex -interaction=nonstopmode main.tex
+\end{verbatim}
+
+Seed 42 is set for Python \code{random}, NumPy, and PyTorch in every training and
+evaluation entry point; decoding is greedy. Hardware for all measurements in this
+report: NVIDIA GeForce RTX 3050 6 GB Laptop GPU. The 2B-scale configuration
+(\code{configs/training/gpu\_local.yaml}) is provided for follow-up work but was
+not trained for this report.
+
+\subsection{Codebase map}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Module & Role\\
+\midrule
+\code{src/data/*} & JSONL I/O; merge/dedupe/stratify; corruption augmentation\\
+\code{src/training/trainer.py} & Config-driven SFT (CPU path + Unsloth GPU path)\\
+\code{src/evaluation/evaluator.py} & ROUGE, BLEU-4 proxy, LaTeX rubric, exact match\\
+\code{src/inference/predictor.py} & Generation + tokens/s benchmark\\
+\code{src/utils/latex\_check.py} & Rubric L1--L6\\
+\code{scripts/evaluation/run\_reference\_campaign.py} & Full campaign (this report)\\
+\code{scripts/deployment/app.py} & Flask endpoints\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Provenance of every number}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Report element & Source of truth\\
+\midrule
+Corpus tables & \code{data/processed/stats.json} (rebuilt for this report)\\
+Results / ablations & \code{results/experiments/campaign\_summary.json}\\
+Macros in this PDF & auto-generated \code{results\_data.tex}\\
+Hyperparameters & \code{configs/training/reference\_cpu.yaml}, \code{default.yaml}\\
+Engineering metrics & direct measurement of the repository snapshot\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Authorship and acknowledgments}
+
+\textbf{Shivanshi Tripathi} (AI Researcher, Cogerphere AI Labs) and
+\textbf{Yuvraj Pandey} (AI Researcher, Cogerphere AI Labs) built the \meridian{}
+0.1 research program and model pipeline: research design, corpus construction,
+training, evaluation harness, deployment, and this report. The authors thank
+the SmolLM team at Hugging Face, the Unsloth team, the Qwen team and the
+ModelScope platform, and the Hugging Face ecosystem (transformers, PEFT, TRL)
+for the open infrastructure this work builds on.
+
+\subsection{GGUF Production Package}
+\label{app:gguf}
+
+\paragraph{Quantization Variants}
+
+We release GGUF variants for both \meridian{} 0.1 and \meridian{} Nano,
+optimized for different deployment scenarios. Exports use the canonical
+llama.cpp \code{convert\_hf\_to\_gguf.py} pipeline (the Unsloth exporter
+embeds a mismatched tokenizer and was rejected after failing end-to-end
+verification); quantized files are produced with \code{llama-quantize}.
+Deployment serves ChatML via Ollama with the trained system prompt,
+temperature~0, and \code{repeat\_penalty=1.0} (1.3 was found to corrupt
+generation).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Variant} & \textbf{Quant} & \textbf{Size} & \textbf{Speed} & \textbf{Use Case}\\
+\midrule
+meridian-0.1.Q4\_K\_M.gguf & Q4 & 105 MB & 8.5 t/s & Recommended \\
+meridian-0.1.Q8\_0.gguf   & Q8 & 145 MB & 6.2 t/s & Reference \\
+\midrule
+meridian-nano.Q4\_K\_M.gguf & Q4 & 397 MB & 237.5 t/s & Default \\
+meridian-nano.Q8\_0.gguf   & Q8 & 639 MB & 179.2 t/s & Quality reference \\
+meridian-nano.F16.gguf     & F16 & 1198 MB & 115.3 t/s & Max fidelity \\
+\bottomrule
+\end{tabular}
+\caption{GGUF variants. Default (Q4\_K\_M) balances quality, speed, and size.}
+\end{table}
+
+\paragraph{Ollama Integration}
+
+Both models are served through Ollama with a ChatML template and the trained
+system prompt:
+\begin{verbatim}
+ollama create meridian-0.1   -f models/meridian_0.1_gguf/Modelfile
+ollama create meridian-nano  -f models/meridian_nano_gguf/Modelfile
+ollama run meridian-nano "Fix this LaTeX: \\secton{Intro} is broken."
+\end{verbatim}
+
+\paragraph{Reproducibility}
+
+GGUF exports are validated end-to-end against the merged FP16 checkpoint:
+identity, LaTeX repair, code repair, and proofreading prompts are decoded
+greedily (temperature~0) and compared for semantic equivalence before the
+artifact is accepted.
+
+\end{document}

@@ -1,0 +1,13 @@
+{
+  "raw": 1014,
+  "processed": 681,
+  "train": 544,
+  "val": 66,
+  "test": 71,
+  "latex_percent": {
+    "processed": 60.65,
+    "train": 60.66,
+    "val": 62.12,
+    "test": 59.15
+  }
+}

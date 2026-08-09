@@ -1,0 +1,53 @@
+{
+  "date": "2026-06-12",
+  "splits": {
+    "train": 544,
+    "val": 66,
+    "test": 71
+  },
+  "stats_json": {
+    "raw": 1014,
+    "processed": 681,
+    "train": 544,
+    "val": 66,
+    "test": 71,
+    "latex_percent": {
+      "processed": 60.65,
+      "train": 60.66,
+      "val": 62.12,
+      "test": 59.15
+    }
+  },
+  "category_train": {
+    "latex": 330,
+    "proofread": 127,
+    "academic": 87
+  },
+  "category_test": {
+    "academic": 12,
+    "latex": 42,
+    "proofread": 17
+  },
+  "latex_percent": {
+    "train": 60.661764705882355,
+    "test": 59.15492957746479,
+    "delta": 1.5068351284175634
+  },
+  "length_train": {
+    "input_min": 24,
+    "input_max": 76,
+    "input_mean": 53.9,
+    "output_min": 25,
+    "output_max": 88,
+    "output_mean": 55.3
+  },
+  "duplicates": {
+    "cross_split_duplicates": 0,
+    "unique_pairs_total": 681
+  },
+  "holdout": {
+    "holdout_outputs_in_splits": 0,
+    "holdout_ok": true
+  },
+  "identical_io_train": 0
+}

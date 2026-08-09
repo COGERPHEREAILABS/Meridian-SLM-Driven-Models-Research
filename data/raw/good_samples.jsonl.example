@@ -1,0 +1,2 @@
+{"instruction": "Proofread and correct the following text.", "output": "The proposed method achieves state-of-the-art results on benchmark datasets.", "category": "proofread"}
+{"instruction": "Fix LaTeX syntax errors.", "output": "\\section{Introduction}\n\\begin{equation}\nE = mc^2\n\\end{equation}", "category": "latex"}

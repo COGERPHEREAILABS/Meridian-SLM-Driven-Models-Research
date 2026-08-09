@@ -1,0 +1,74 @@
+# MERIDIAN-AC-NANO — LoRA fine-tuning of Qwen3-0.6B-Instruct
+#
+# Chat-first multi-task academic assistant (grammar, LaTeX, tone, code,
+# chat, identity, restraint/no-over-edit, hard negatives, instruction).
+# Thinking mode enabled at inference; direct-answer training targets.
+#
+# Weights: official Qwen3-0.6B (Apache-2.0) fetched from ModelScope (no HF
+# license gate). ModelScope does not host the Instruct-tuned checkpoint, so we
+# fine-tune the base checkpoint on the chat-first nano corpus; the model gains
+# chat capability from this SFT. Thinking tokens are absent in the base
+# tokenizer, so thinking_rate remains 0.
+#
+# Run:
+#   PYTHONPATH=. python scripts/evaluation/run_nano_campaign.py
+#             --config configs/training/meridian_nano.yaml
+
+model:
+  name: "Qwen/Qwen3-0.6B-Instruct"
+  dev_model_name: "/tmp/opencode/ms_cache/models/Qwen--Qwen3-0.6B/snapshots/master"
+  chat_format: "qwen3"
+  max_seq_length: 2048
+  load_in_4bit: true
+  bnb_4bit_compute_dtype: "float16"
+  system_prompt: "You are Meridian Nano, a specialized academic writing assistant created by Cogerphere AI Labs. You help with grammar, LaTeX, academic tone, and code correction, and you hold fluent, helpful conversations."
+
+lora:
+  r: 32
+  lora_alpha: 64
+  target_modules: ["q_proj", "v_proj"]
+  lora_dropout: 0.05
+  bias: "none"
+
+training:
+  output_dir: "./results/training/nano_main"
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8   # effective batch = 8
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_steps: 50
+  logging_steps: 10
+  eval_steps: 100
+  save_steps: 500
+  save_total_limit: 2
+  optim: "paged_adamw_8bit"
+
+data:
+  train_file: "data/processed/meridian_nano/train.jsonl"
+  val_file: "data/processed/meridian_nano/val.jsonl"
+  test_file: "data/processed/meridian_nano/test.jsonl"
+  max_samples: null
+  balanced_sampling: true
+  task_weights:
+    proofread: 1.0
+    latex: 1.0
+    academic: 1.0
+    chat: 1.5
+    code: 1.0
+    identity: 1.0
+    restraint: 1.2
+    hard_negative: 1.2
+    instruction: 1.0
+
+device:
+  cuda: true
+  device_id: 0
+
+reproducibility:
+  seed: 42
+  deterministic: false
+
+cpu_dev: false

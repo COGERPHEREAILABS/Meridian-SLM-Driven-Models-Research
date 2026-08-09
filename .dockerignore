@@ -1,0 +1,17 @@
+__pycache__
+*.py[cod]
+*$py.class
+.env
+.venv
+venv/
+.git
+.gitignore
+.DS_Store
+*.log
+results/
+logs/
+data/raw/*
+models/checkpoints/*
+.pytest_cache
+.coverage
+htmlcov/

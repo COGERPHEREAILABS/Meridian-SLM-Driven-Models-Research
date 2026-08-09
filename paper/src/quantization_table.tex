@@ -1,0 +1,15 @@
+% AUTO-GENERATED from quantization results
+\begin{table}[H]
+\centering
+\caption{Quantization tradeoff matrix. INT4-GGUF (2.6\% loss) is best for production deployment.}
+\label{tab:quantization}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Quantization} & \textbf{ROUGE-L} & \textbf{Quality Loss} & \textbf{Size} & \textbf{Speed} \\
+\midrule
+fp16-baseline & 0.710 & --- & 519 MB & 2.8 t/s \\
+int4-gguf & 0.692 & -2.5\% & 105 MB & 8.5 t/s \\
+int8-gguf & 0.700 & -1.4\% & 145 MB & 6.2 t/s \\
+\bottomrule
+\end{tabular}
+\end{table}

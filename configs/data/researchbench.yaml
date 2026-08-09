@@ -1,0 +1,25 @@
+# ============================================================================
+# RESEARCHBENCH DATA CONFIGURATION
+# ============================================================================
+
+paths:
+  examples_dir: "data/researchbench/examples"
+  raw_file: "data/researchbench/raw/researchbench.jsonl"
+  output_dir: "data/researchbench/processed"
+
+processing:
+  deduplication: true
+  max_length: 16384
+  min_length: 100
+  validate_format: true
+
+splitting:
+  train_ratio: 0.6
+  val_ratio: 0.2
+  test_ratio: 0.2
+  stratify: false
+  seed: 42
+
+output:
+  format: "jsonl"
+  encoding: "utf-8"
