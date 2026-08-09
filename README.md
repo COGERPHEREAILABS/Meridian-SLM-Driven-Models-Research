@@ -1,6 +1,6 @@
-# MERIDIAN 0.1 Model
+# MERIDIAN — SLM-Driven Models Research
 
-Production ML pipeline for LoRA fine-tuning SmolLM2-135M and Qwen3-0.6B on literature, LaTeX, and academic thesis proofreading.
+Research repository for **MERIDIAN 0.1**: LoRA fine-tuning of SmolLM2-135M and Qwen3-0.6B (Meridian-AC-Nano) on literature, LaTeX, and academic thesis proofreading.
 
 **Repository:** [github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research](https://github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research)
 **DOI:** [10.5281/zenodo.21863555](https://doi.org/10.5281/zenodo.21863555)
