@@ -114,7 +114,7 @@ def main() -> None:
         lines.append(macro("HThreePrimeWinner", winner))
         lines.append(macro("ManualOnlyRougeLShort", f"{h3.get('manual_rougeL', 0):.3f}"))
         lines.append(macro("SyntheticOnlyRougeLShort", f"{h3.get('synthetic_rougeL', 0):.3f}"))
-    lines.append(macro("CampaignName", data.get("campaign", "reference_gpu")))
+    lines.append(macro("CampaignName", data.get("campaign", "reference_gpu").replace("_", "\\_")))
     lines.append(macro("CampaignBaseModel", data.get("base_model", "SmolLM2-135M-Instruct")))
 
     # relative improvement of main over baseline ROUGE-L

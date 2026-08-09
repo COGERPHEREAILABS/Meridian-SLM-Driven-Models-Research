@@ -3,6 +3,7 @@
 Production ML pipeline for LoRA fine-tuning SmolLM2-135M and Qwen3-0.6B on literature, LaTeX, and academic thesis proofreading.
 
 **Repository:** [github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research](https://github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research)
+**DOI:** [10.5281/zenodo.21863555](https://doi.org/10.5281/zenodo.21863555)
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/pytorch-2.0+-red.svg)](https://pytorch.org/)
@@ -74,8 +75,8 @@ Data Collection → Data Processing → Training → Evaluation → Deployment
 
 ```bash
 # Clone repository
-git clone git@github.com:yuvrajpandey77/MERIDIAN0.1_Model.git
-cd MERIDIAN0.1_Model
+git clone git@github.com:COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research.git
+cd Meridian-SLM-Driven-Models-Research
 
 # Create virtual environment
 python -m venv venv
@@ -268,7 +269,7 @@ PYTHONPATH=. python scripts/evaluation/run_experiment.py main --num-samples 50
 ### Download Pre-trained Models (GGUF)
 
 Pre-trained GGUF model weights are distributed as
-[GitHub Release assets](https://github.com/yuvrajpandey77/MERIDIAN0.1_Model/releases)
+[GitHub Release assets](https://github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research/releases)
 (larger than 100 MB, so not stored in the git tree). Download and place them locally:
 
 ```text
@@ -438,8 +439,8 @@ MIT License - see [LICENSE](LICENSE) for details
 ## 📞 Support
 
 - 📖 [Documentation](docs/)
-- 💬 [Discussions](https://github.com/yuvrajpandey77/MERIDIAN0.1_Model/discussions)
-- 🐛 [Issues](https://github.com/yuvrajpandey77/MERIDIAN0.1_Model/issues)
+- 💬 [Discussions](https://github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research/discussions)
+- 🐛 [Issues](https://github.com/COGERPHEREAILABS/Meridian-SLM-Driven-Models-Research/issues)
 
 ---
 
